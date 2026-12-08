@@ -150,3 +150,31 @@ bash start_mlflow.sh
 ![Версии модели](research/model_versions.png)
 
 Описание итоговой модели сохранено в файле `research/MLmodel`.
+
+## ЛР3. Сервис предсказаний
+
+Сервис разработан с использованием FastAPI и Uvicorn.
+
+- services/ml_service/main.py - обработка HTTP-запросов.
+- services/ml_service/api_handler.py - загрузка модели и предсказание.
+- services/ml_service/Dockerfile - инструкция сборки образа.
+- services/ml_service/requirements.txt - зависимости сервиса.
+- services/models/get_model.py - выгрузка Production-модели из MLflow.
+- services/models/model.pkl - обученная модель.
+
+Сборка и запуск:
+
+    cd services/ml_service
+    sudo docker build -t car_predictions:1 .
+    sudo docker run -p 8000:8000 -v "$(pwd)/../models:/models:ro" car_predictions:1
+
+Проверка API: http://localhost:8000/docs
+
+Endpoint POST /api/prediction принимает item_id и характеристики автомобиля.
+
+Пример тела запроса:
+
+    {"Year":2014,"Present_Price":5.59,"Driven_kms":27000,"Owner":0,"Car_Name":"ritz","Fuel_Type":"Petrol","Selling_type":"Dealer","Transmission":"Manual"}
+
+При item_id=123 получено предсказание цены 3.85.
+Код ответа сервера - 200.
