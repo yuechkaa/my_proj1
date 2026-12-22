@@ -1,9 +1,11 @@
+import logging
 from time import perf_counter
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request, Response, HTTPException
 from pydantic import BaseModel
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from api_handler import FastAPIHandler
 
+logger = logging.getLogger("uvicorn.error")
 app = FastAPI()
 handler = FastAPIHandler()
 PREDICTIONS = Histogram('car_prediction_price', 'Predicted car price',
@@ -46,10 +48,27 @@ def root():
 
 
 @app.post('/api/prediction')
-def prediction(item_id: int, features: CarFeatures):
-    result = handler.predict(features.model_dump())
-    PREDICTIONS.observe(result)
-    return {'item_id': item_id, 'predict': result}
+def prediction(item_id: int, features: CarFeatures, test_error: bool = False):
+    if features.Driven_kms < 0 or features.Present_Price < 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Price and mileage must be non-negative"
+        )
+
+    try:
+        if test_error:
+            raise RuntimeError("Test internal error")
+
+        result = handler.predict(features.model_dump())
+        PREDICTIONS.observe(result)
+        return {'item_id': item_id, 'predict': result}
+
+    except Exception:
+        logger.exception("Prediction failed")
+        raise HTTPException(
+            status_code=500,
+            detail="Internal prediction error"
+        )
 
 
 @app.get('/metrics', include_in_schema=False)
